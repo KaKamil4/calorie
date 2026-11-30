@@ -63,7 +63,7 @@ button{font-size:17px;font-weight:600;border:0;border-radius:10px;padding:12px 1
 
 <script>
 const $ = id => document.getElementById(id);
-const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const today = () => { const d = new Date(Date.now() - 4*3600*1000); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 function load(){ try { return JSON.parse(localStorage.getItem('cal') || '{}'); } catch(e){ return {}; } }
 function save(){ try { localStorage.setItem('cal', JSON.stringify(state)); } catch(e){} }
 let state = Object.assign({goal:2000, date:today(), entries:[]}, load());
