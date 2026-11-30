@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Calories">
+<meta name="theme-color" content="#f2f2f7">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Calories</title>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--text:#111;--sub:#8a8a8e;--accent:#34c759;--over:#ff3b30;--line:#e5e5ea}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#fff;--sub:#8e8e93;--line:#2c2c2e}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,sans-serif;
+padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 20px);max-width:480px;margin:0 auto}
+.card{background:var(--card);border-radius:16px;padding:20px;margin-bottom:14px}
+.ring{position:relative;width:200px;height:200px;margin:0 auto}
+.ring svg{transform:rotate(-90deg)}
+.ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.big{font-size:44px;font-weight:700}
+.sub{color:var(--sub);font-size:14px}
+.goalrow{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+input{font-size:18px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:100%;min-width:0}
+.add{display:flex;gap:8px}
+.add input.cal{width:110px}
+button{font-size:17px;font-weight:600;border:0;border-radius:10px;padding:12px 18px;background:var(--accent);color:#fff}
+.link{background:none;color:var(--accent);padding:0;font-size:15px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.x{background:none;color:var(--sub);padding:0 4px;font-size:20px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="ring">
+    <svg width="200" height="200" viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="88" fill="none" stroke="var(--line)" stroke-width="16"/>
+      <circle id="arc" cx="100" cy="100" r="88" fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="553"/>
+    </svg>
+    <div class="mid"><div class="big" id="left">0</div><div class="sub" id="leftLabel">left</div></div>
+  </div>
+  <div class="goalrow">
+    <span class="sub"><span id="eaten">0</span> eaten · goal <span id="goal">2000</span></span>
+    <button class="link" id="editGoal">Edit goal</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="add">
+    <input class="cal" id="cal" type="number" inputmode="numeric" placeholder="kcal">
+    <input id="note" type="text" placeholder="What? (optional)">
+    <button id="addBtn">Add</button>
+  </div>
+</div>
+
+<div class="card" id="listCard">
+  <div id="list"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+function load(){ try { return JSON.parse(localStorage.getItem('cal') || '{}'); } catch(e){ return {}; } }
+function save(){ try { localStorage.setItem('cal', JSON.stringify(state)); } catch(e){} }
+let state = Object.assign({goal:2000, date:today(), entries:[]}, load());
+if (state.date !== today()) { state.date = today(); state.entries = []; save(); }
+
+function render(){
+  if (state.date !== today()) { state.date = today(); state.entries = []; save(); }
+  const eaten = state.entries.reduce((s,e)=>s+e.cal,0);
+  const left = state.goal - eaten;
+  $('goal').textContent = state.goal;
+  $('eaten').textContent = eaten;
+  $('left').textContent = Math.abs(left);
+  $('leftLabel').textContent = left >= 0 ? 'left' : 'over';
+  const over = left < 0;
+  $('left').style.color = over ? 'var(--over)' : '';
+  $('arc').style.stroke = over ? 'var(--over)' : 'var(--accent)';
+  const pct = Math.min(eaten / state.goal, 1) || 0;
+  $('arc').style.strokeDashoffset = 553 * (1 - pct);
+  $('listCard').style.display = state.entries.length ? '' : 'none';
+  $('list').innerHTML = '';
+  state.entries.slice().reverse().forEach(e => {
+    const row = document.createElement('div'); row.className = 'item';
+    const l = document.createElement('div');
+    l.innerHTML = '<b></b><div class="sub"></div>';
+    l.querySelector('b').textContent = e.cal + ' kcal';
+    l.querySelector('.sub').textContent = (e.note ? e.note + ' · ' : '') + e.time;
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕';
+    x.onclick = () => { state.entries = state.entries.filter(i => i.id !== e.id); save(); render(); };
+    row.append(l, x); $('list').append(row);
+  });
+}
+$('addBtn').onclick = () => {
+  const cal = parseInt($('cal').value, 10);
+  if (!cal || cal <= 0) return;
+  const t = new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  state.entries.push({id: Date.now(), cal, note: $('note').value.trim(), time: t});
+  $('cal').value = ''; $('note').value = '';
+  save(); render();
+};
+$('editGoal').onclick = () => {
+  const v = parseInt(prompt('Daily calorie goal', state.goal), 10);
+  if (v > 0) { state.goal = v; save(); render(); }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
